@@ -1,0 +1,83 @@
+# CRUD Operations
+
+## Operations Summary
+
+| Operation | Description |
+| --- | --- |
+| **SaveAsync()** | Save (upsert) a single object |
+| **SaveManyAsync()** | Save (upsert) multiple objects in bulk |
+| **ChangeAsync<T>()** | Read-modify-write with optimistic concurrency |
+| **GetAsync<T>()** | Point-read a single object by key |
+| **GetManyAsync<T>()** | Get multiple items from table storage |
+| **DeleteAsync<T>()** | Delete a single object by key or entity |
+| **DeleteManyAsync<T>()** | Delete by predicate, by entities, or all of a type |
+| **ResetDatabaseAsync()** | Clear this database's data (other databases unaffected) |
+| **DeleteDatabaseAsync()** | Delete this database and its index permanently |
+
+## SaveAsync()
+
+Save a POCO object using upsert semantics. If the object has an ETag (from a previous read), performs a conditional write that throws `ConcurrencyException` on conflict. Otherwise, performs an unconditional upsert. See [[Object Metadata]] for details.
+
+```csharp
+await db.SaveAsync(actor);
+```
+
+## SaveManyAsync()
+
+Save multiple objects in bulk. Table storage writes are batched transactionally (auto-flushed at 100 ops). On<T> handlers run after each batch commit.
+
+```csharp
+await db.SaveManyAsync([actor1, actor2, note1]);
+```
+
+## ChangeAsync<T>()
+
+Read-modify-write with optimistic concurrency. Fetches the object, applies the mutation, and commits with ETag concurrency. Retries automatically on conflicts.
+
+```csharp
+await db.ChangeAsync<Actor>(key, actor => actor.Counter++);
+```
+
+## GetAsync<T>()
+
+Point-read a single object by key from table storage. The returned object is annotated with its ETag and key via [[Object Metadata]].
+
+```csharp
+var actor = await db.GetAsync<Actor>("alice");
+```
+
+## GetManyAsync<T>()
+
+Query table storage with an optional predicate filter. Filters on `[Queryable]` properties are executed server-side. Each returned object is annotated with its ETag and key.
+
+```csharp
+// All actors
+await foreach (var actor in db.GetManyAsync<Actor>()) { ... }
+
+// Server-side filter
+await foreach (var note in db.GetManyAsync<Note>(n => n.AuthorId == "alice")) { ... }
+```
+
+## DeleteAsync<T>()
+
+Delete a single object by key or entity.
+
+```csharp
+await db.DeleteAsync<Note>(key);
+await db.DeleteAsync<Note>(note);
+```
+
+## DeleteManyAsync<T>()
+
+Delete multiple objects. Pass a predicate to delete matching objects, entities to delete specific ones, or no arguments to delete all objects of that type.
+
+```csharp
+// Delete all notes by a specific author
+await db.DeleteManyAsync<Note>(n => n.AuthorId == "alice");
+
+// Delete specific entities
+await db.DeleteManyAsync<Note>(notesToDelete);
+
+// Delete ALL objects of a type
+await db.DeleteManyAsync<Note>();
+```
