@@ -41,11 +41,11 @@ var found = db.Search<Actor>().Where(a => a.DisplayName == "Alice").ToList();
 ## Documentation
 
 - [[Architecture]] -- Catalogs, databases, multi-tenancy
-- [[Modeling]] -- Keys, queryable properties, fluent config
+- [[Storing Typed Objects]] -- C# classes, attributes, fluent config, polymorphism
+- [[Storing Dynamic Objects]] -- JsonDocumentType, QueryableProperty, JsonPath
 - [[CRUD Operations]] -- Save, Get, Delete, Change, bulk ops
-- [[Search and LINQ]] -- Full-text search, LINQ queries
+- [[Search and LINQ]] -- Full-text search, LINQ queries, joins
 - [[Vector Search]] -- Embeddings, .Similar() queries
-- [[Dynamic Schemas]] -- JSON Schema types, runtime updates
 - [[Object Metadata]] -- ETags, keys, cached JSON, concurrency
 - [[Blob Storage]] -- Upload, download, metadata extraction
 - [[Triggers and Views]] -- On<T> handlers, materialized views

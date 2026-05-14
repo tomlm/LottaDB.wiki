@@ -18,7 +18,7 @@ actor.GetJson();  // "{\"Username\":\"alice\",...}" -- cached JSON from read
 
 `GetKey()` returns the storage key. It checks two sources in order:
 1. Key from ObjectMetadata (set by LottaDB on read/save)
-2. Value of the property marked with `[Key]` (via cached reflection)
+2. Value of the property marked with `[Key]` (via cached reflection using runtime type)
 
 This means `GetKey()` works on both objects returned from LottaDB and freshly created objects with a `[Key]` property:
 
@@ -40,7 +40,7 @@ fresh.GetKey();  // "bob" (from [Key] attribute on Username)
 
 ## Optimistic Concurrency
 
-`SaveAsync` automatically detects whether an object has an ETag and chooses the right write strategy:
+`SaveAsync` automatically detects whether an object has an ETag:
 
 - **Has ETag** -- conditional write using `If-Match`. Throws `ConcurrencyException` if another writer modified the entity since it was read.
 - **No ETag** -- unconditional upsert (insert or replace).
@@ -95,7 +95,7 @@ await db.SaveAsync(updated);               // conditional write
 
 ## Dynamic Documents
 
-The same metadata works with `JsonDocument` for [[Dynamic Schemas]]:
+The same metadata works with `JsonDocument` for [[JsonDocumentType]]:
 
 ```csharp
 var doc = await db.GetAsync("Person", key);
@@ -103,14 +103,14 @@ doc.GetKey();   // the document key
 doc.GetETag();  // for conditional writes
 doc.GetJson();  // cached JSON
 
-doc.SetETag(clientETag);
-await db.SaveAsync("Person", doc);  // conditional write
+// Conditional write -- auto-detected from ETag
+await db.SaveAsync("Person", doc);
 ```
 
 ## How It Works
 
-Metadata is stored in a `ConditionalWeakTable<object, ObjectMetadata>` -- a single table keyed by object identity. This means:
+Metadata is stored in a single `ConditionalWeakTable<object, ObjectMetadata>` keyed by object identity. This means:
 
 - Metadata set via `object` is readable via `T` and vice versa
 - Metadata is garbage-collected when the object is collected (no memory leaks)
-- The `[Key]` property lookup uses a `ConcurrentDictionary<Type, PropertyInfo?>` cache -- reflection happens once per type
+- The `[Key]` property lookup uses `obj.GetType()` (runtime type) with a `ConcurrentDictionary<Type, PropertyInfo?>` cache -- reflection happens once per type

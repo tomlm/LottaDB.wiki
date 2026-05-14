@@ -1,6 +1,6 @@
 # CRUD Operations
 
-## Operations Summary
+## Typed Operations
 
 | Operation | Description |
 | --- | --- |
@@ -11,8 +11,20 @@
 | **GetManyAsync<T>()** | Get multiple items from table storage |
 | **DeleteAsync<T>()** | Delete a single object by key or entity |
 | **DeleteManyAsync<T>()** | Delete by predicate, by entities, or all of a type |
-| **ResetDatabaseAsync()** | Clear this database's data (other databases unaffected) |
-| **DeleteDatabaseAsync()** | Delete this database and its index permanently |
+
+## Dynamic Operations
+
+| Operation | Description |
+| --- | --- |
+| **SaveAsync(schemaName, doc)** | Save a JsonDocument |
+| **SaveManyAsync(schemaName, docs)** | Batch save JsonDocuments |
+| **GetAsync(schemaName, key)** | Point-read a JsonDocument |
+| **GetManyAsync(schemaName, filter?)** | List with optional OData filter |
+| **Search(schemaName, query?)** | Full-text search via Lucene |
+| **DeleteAsync(schemaName, key)** | Delete a single JsonDocument by key |
+| **DeleteManyAsync(schemaName, filter?)** | Delete by OData filter, or all of a type |
+
+See [[Storing Dynamic Objects]] for full documentation.
 
 ## SaveAsync()
 
@@ -24,7 +36,7 @@ await db.SaveAsync(actor);
 
 ## SaveManyAsync()
 
-Save multiple objects in bulk. Table storage writes are batched transactionally (auto-flushed at 100 ops). On<T> handlers run after each batch commit.
+Save multiple objects in bulk. Table storage writes are batched transactionally (auto-flushed at 100 ops). On<T> handlers run after each batch commit. Each entity is annotated with its ETag from the batch response.
 
 ```csharp
 await db.SaveManyAsync([actor1, actor2, note1]);
@@ -40,15 +52,18 @@ await db.ChangeAsync<Actor>(key, actor => actor.Counter++);
 
 ## GetAsync<T>()
 
-Point-read a single object by key from table storage. The returned object is annotated with its ETag and key via [[Object Metadata]].
+Point-read a single object by key from table storage. The returned object is annotated with its key, ETag, and cached JSON via [[Object Metadata]].
 
 ```csharp
 var actor = await db.GetAsync<Actor>("alice");
+actor.GetKey();   // "alice"
+actor.GetETag();  // for conditional writes
+actor.GetJson();  // cached JSON snapshot
 ```
 
 ## GetManyAsync<T>()
 
-Query table storage with an optional predicate filter. Filters on `[Queryable]` properties are executed server-side. Each returned object is annotated with its ETag and key.
+Query table storage with an optional predicate filter. Filters on `[Queryable]` properties are executed server-side. Each returned object is annotated with its key and ETag.
 
 ```csharp
 // All actors
@@ -81,3 +96,23 @@ await db.DeleteManyAsync<Note>(notesToDelete);
 // Delete ALL objects of a type
 await db.DeleteManyAsync<Note>();
 ```
+
+## DeleteManyAsync (Dynamic)
+
+Delete multiple dynamic documents by OData filter, or all documents of a type.
+
+```csharp
+// Delete matching documents
+await db.DeleteManyAsync("Person", filter: "Age gt 50");
+
+// Delete ALL documents of this type
+await db.DeleteManyAsync("Person");
+```
+
+## Maintenance
+
+| Operation | Description |
+| --- | --- |
+| **ResetDatabaseAsync()** | Clear this database's data (other databases unaffected) |
+| **DeleteDatabaseAsync()** | Delete this database and its index permanently |
+| **RebuildSearchIndex()** | Rebuild the Lucene index from Table Storage |

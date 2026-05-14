@@ -61,17 +61,12 @@ var db = await catalog.GetDatabaseAsync("mydb", config =>
 
 Handlers can trigger further handlers (cascading views). Cycle detection prevents infinite loops -- if the same type appears twice in a handler chain, processing stops.
 
-## Dynamic schema handlers
+## Built-in handlers
 
-For [[Dynamic Schemas]], use `OnSchema` to register handlers:
+LottaDB registers built-in `On<T>` handlers for:
 
-```csharp
-config.OnSchema("Person", async (doc, kind, db) =>
-{
-    var name = doc.RootElement.GetProperty("Name").GetString();
-    Console.WriteLine($"Person {kind}: {name}");
-});
-```
+- **Lucene indexing** -- every save/delete updates the Lucene index automatically
+- **`JsonDocumentType`** -- when a [[JsonDocumentType]] entity is saved, the dynamic mapper is updated and documents are re-indexed if the schema changed. When deleted, the mapper and Lucene entries are removed.
 
 ## Error handling
 
