@@ -56,19 +56,32 @@ await notesDb.DeleteDatabaseAsync();
 
 ## Catalog-level settings
 
-Infrastructure settings live on the catalog and are shared across all databases:
+Infrastructure settings live on the catalog and are shared across all databases. Storage is configured via `Use*()` extension methods, and other settings are configured via the constructor's `configure` callback:
 
 ```csharp
-var catalog = new LottaCatalog("myapp", connectionString, catalog =>
+// Connection string constructor -- Azure storage is configured automatically
+var catalog = new LottaCatalog("myapp", connectionString);
+
+// Or use Use*() methods to pick a provider explicitly
+var catalog = new LottaCatalog("myapp", catalog => catalog.UseAzure(connectionString));
+var catalog = new LottaCatalog("myapp", catalog => catalog.UseMemory());
+var catalog = new LottaCatalog("myapp", catalog => catalog.UseFileSystem(@"C:\data"));
+var catalog = new LottaCatalog("myapp", catalog => catalog.UseSQLite(@"C:\data"));
+
+// Combine a provider with other catalog settings
+var catalog = new LottaCatalog("myapp", catalog =>
 {
+    catalog.UseAzure(connectionString);
     catalog.Analyzer = new StandardAnalyzer(LuceneVersion.LUCENE_48);
     catalog.EmbeddingGenerator = myEmbeddingGenerator;
 });
 ```
 
+Each `Use*()` method configures all three storage concerns (table client, blob client, and Lucene directory) in one call. See [[Configuration]] for details on each provider.
+
 | Setting | Description | Default |
 | --- | --- | --- |
-| **TableServiceClientFactory** | Factory for Azure Table Storage client | `new TableServiceClient(connectionString)` |
-| **LuceneDirectoryFactory** | Factory for Lucene index directory | `AzureDirectory` backed by blob storage |
 | **Analyzer** | Lucene analyzer for text analysis | `EnglishAnalyzer` |
 | **EmbeddingGenerator** | Embedding generator for vector search | `null` (disabled) |
+
+These properties are `internal` and can only be set through the constructor's `configure` callback -- not after construction.

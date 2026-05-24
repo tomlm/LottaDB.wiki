@@ -1,6 +1,6 @@
 # CRUD Operations
 
-## Typed Operations
+## POCO Operations
 
 | Operation | Description |
 | --- | --- |
@@ -12,7 +12,7 @@
 | **DeleteAsync<T>()** | Delete a single object by key or entity |
 | **DeleteManyAsync<T>()** | Delete by predicate, by entities, or all of a type |
 
-## Dynamic Operations
+## JSON Operations
 
 | Operation | Description |
 | --- | --- |
@@ -24,7 +24,7 @@
 | **DeleteAsync(schemaName, key)** | Delete a single JsonDocument by key |
 | **DeleteManyAsync(schemaName, filter?)** | Delete by OData filter, or all of a type |
 
-See [[Storing Dynamic Objects]] for full documentation.
+See [[Storing JSON]] for full documentation.
 
 ## SaveAsync()
 
@@ -46,8 +46,17 @@ await db.SaveManyAsync([actor1, actor2, note1]);
 
 Read-modify-write with optimistic concurrency. Fetches the object, applies the mutation, and commits with ETag concurrency. Retries automatically on conflicts.
 
+Parallel `ChangeAsync` calls on the same key are safely serialized using per-key striped locking. The table storage write and Lucene index update are performed atomically under the lock, so there are no lost updates even under heavy concurrency.
+
 ```csharp
 await db.ChangeAsync<Actor>(key, actor => actor.Counter++);
+
+// Safe to call in parallel -- no lost updates
+await Task.WhenAll(
+    db.ChangeAsync<Actor>(key, a => a.Counter++),
+    db.ChangeAsync<Actor>(key, a => a.Counter++),
+    db.ChangeAsync<Actor>(key, a => a.Counter++)
+);
 ```
 
 ## GetAsync<T>()
@@ -73,7 +82,7 @@ await foreach (var actor in db.GetManyAsync<Actor>()) { ... }
 await foreach (var note in db.GetManyAsync<Note>(n => n.AuthorId == "alice")) { ... }
 ```
 
-## DeleteAsync<T>()
+## DeleteAsync<T>() POCO
 
 Delete a single object by key or entity.
 
@@ -97,16 +106,16 @@ await db.DeleteManyAsync<Note>(notesToDelete);
 await db.DeleteManyAsync<Note>();
 ```
 
-## DeleteManyAsync (Dynamic)
+## DeleteManyAsync JSON 
 
-Delete multiple dynamic documents by OData filter, or all documents of a type.
+Delete multiple JSON documents using `JsonExpression` predicates.
 
 ```csharp
 // Delete matching documents
-await db.DeleteManyAsync("Person", filter: "Age gt 50");
+await db.DeleteManyAsync(je => je["Age"] > 50);
 
-// Delete ALL documents of this type
-await db.DeleteManyAsync("Person");
+// Delete all documents of a schema type
+await db.DeleteManyAsync(je => je.GetSchema() == "Person");
 ```
 
 ## Maintenance

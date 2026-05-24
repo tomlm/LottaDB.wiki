@@ -20,11 +20,11 @@ The schema hash includes an `IndexFormatVersion` constant so Lucene document for
 
 ## Dynamic schema changes
 
-[[JsonDocumentType]] entities are loaded from Table Storage at startup and included in the schema hash. When you update a `JsonDocumentType` at runtime, the built-in `On<JsonDocumentType>` handler detects the change and triggers a **selective reindex** -- only that document type's Lucene entries are rebuilt, not the entire index.
+[[JsonSchema]] entities are loaded from Table Storage at startup and included in the schema hash. When you update a `JsonSchema` at runtime, the built-in `On<JsonSchema>` handler detects the change and triggers a **selective reindex** -- only that document type's Lucene entries are rebuilt, not the entire index.
 
 ```csharp
 // Add a new queryable property -- triggers reindex of Person documents only
-await db.SaveAsync(new JsonDocumentType
+await db.SaveAsync(new JsonSchema
 {
     Name = "Person",
     Properties = new()
@@ -36,7 +36,7 @@ await db.SaveAsync(new JsonDocumentType
 });
 ```
 
-Deleting a `JsonDocumentType` removes its mapper and Lucene index entries.
+Deleting a `JsonSchema` removes its mapper and Lucene index entries.
 
 ## Manual rebuild
 

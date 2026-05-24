@@ -66,7 +66,7 @@ Handlers can trigger further handlers (cascading views). Cycle detection prevent
 LottaDB registers built-in `On<T>` handlers for:
 
 - **Lucene indexing** -- every save/delete updates the Lucene index automatically
-- **`JsonDocumentType`** -- when a [[JsonDocumentType]] entity is saved, the dynamic mapper is updated and documents are re-indexed if the schema changed. When deleted, the mapper and Lucene entries are removed.
+- **`JsonSchema`** -- when a [[JsonSchema]] entity is saved, the dynamic mapper is updated and documents are re-indexed if the schema changed. When deleted, the mapper and Lucene entries are removed.
 
 ## Error handling
 

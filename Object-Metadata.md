@@ -1,6 +1,6 @@
 # Object Metadata and Concurrency
 
-LottaDB attaches storage metadata (key, ETag, cached JSON) to objects as sidecar data using `ConditionalWeakTable`. This keeps domain objects clean -- no base classes, no interfaces, no extra properties required.
+LottaDB attaches storage metadata (key, ETag, JSON) to objects as sidecar data using `ConditionalWeakTable`. This keeps domain objects clean -- no base classes, no interfaces, no extra properties required.
 
 ## Extension Methods
 
@@ -32,50 +32,11 @@ fresh.GetKey();  // "bob" (from [Key] attribute on Username)
 
 ### GetETag() / SetETag()
 
-`GetETag()` returns the Azure Table Storage ETag for optimistic concurrency. Set automatically by LottaDB on every read (`GetAsync`, `GetManyAsync`, `Search`) and write (`SaveAsync`).
+`GetETag()` returns the ETag for optimistic concurrency. Set automatically by LottaDB on every read (`GetAsync`, `GetManyAsync`, `Search`) and write (`SaveAsync`). Azure Table Storage uses HTTP-style ETags (`W/"..."`); the SQLite provider uses integer ETags for atomic concurrency.
 
 ### GetJson() / SetJson()
 
 `GetJson()` returns the cached JSON representation from the last read. This is a snapshot -- it is **not** updated when the object is mutated in memory. Useful for serializing to a web API response without an extra `JsonSerializer.Serialize()` call.
-
-## Optimistic Concurrency
-
-`SaveAsync` automatically detects whether an object has an ETag:
-
-- **Has ETag** -- conditional write using `If-Match`. Throws `ConcurrencyException` if another writer modified the entity since it was read.
-- **No ETag** -- unconditional upsert (insert or replace).
-
-```csharp
-// Read -- ETag is attached automatically
-var actor = await db.GetAsync<Actor>("alice");
-
-// Modify and save -- conditional write (ETag present)
-actor.DisplayName = "Alice Updated";
-await db.SaveAsync(actor);  // throws ConcurrencyException if stale
-
-// New object -- no ETag, unconditional upsert
-var newActor = new Actor { Username = "bob", DisplayName = "Bob" };
-await db.SaveAsync(newActor);  // always succeeds (upsert)
-```
-
-After a successful save, the object's ETag is updated in place. Anyone holding a reference to the object sees the new ETag.
-
-### ConcurrencyException
-
-Thrown when a conditional save fails because the entity was modified by another writer:
-
-```csharp
-try
-{
-    await db.SaveAsync(actor);
-}
-catch (ConcurrencyException ex)
-{
-    // ex.Key -- the entity key
-    // ex.EntityType -- the CLR type
-    // Re-read and retry, or return 409 Conflict to the client
-}
-```
 
 ## Web API Pattern
 
@@ -93,18 +54,17 @@ updated.SetETag(Request.Headers.IfMatch);  // attach client's ETag
 await db.SaveAsync(updated);               // conditional write
 ```
 
-## Dynamic Documents
+## JSON Documents
 
-The same metadata works with `JsonDocument` for [[JsonDocumentType]]:
+The same metadata works with `JsonDocument` for [[JsonSchema]]:
 
 ```csharp
-var doc = await db.GetAsync("Person", key);
+var doc = await db.GetAsync(key);
 doc.GetKey();   // the document key
 doc.GetETag();  // for conditional writes
-doc.GetJson();  // cached JSON
 
 // Conditional write -- auto-detected from ETag
-await db.SaveAsync("Person", doc);
+await db.SaveAsync(doc);
 ```
 
 ## How It Works
