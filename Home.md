@@ -2,14 +2,14 @@
 
 # LottaDB
 
-**LottaDB** is a .NET library that makes it easy to store any **POCO** in **Azure Table Storage** with full **Lucene** search, all with the goodness of **LINQ**.
+**LottaDB** is a .NET library that makes it easy to store any **object** in **Azure Table Storage** with full **Lucene** search, all with the goodness of **LINQ**.
 
 ## Why LottaDB?
 
 - **A lotta bang for a little buck.** Table Storage is the cheapest durable storage in Azure. LottaDB adds Lucene so you get rich queries without the rich pricing.
-- **A lotta power, without a lotta work.** Store any POCO/POJO objects with no configuration. AutoQueryable indexes every simple-type property automatically, identifying key by convention.
+- **A lotta power, without a lotta work.** Store any POCO/JSON objects with no configuration. AutoQueryable indexes every simple-type property automatically, identifying key by convention.
 - **A lotta LINQ.** `GetManyAsync<T>()` and `Search<T>()`, .Where(), .OrderBy() etc.
-- **A lotta fidelity.** Full JSON roundtrip. Lists, dictionaries, nested objects -- everything survives.
+- **A lotta fidelity.** Full object roundtrip. Lists, dictionaries, nested objects -- everything survives.
 - **A lotta views.** `On<T>` triggers build materialized views with plain C#. No event buses, no eventual consistency -- just inline code.
 - **A lotta tenants.** One catalog per tenant with multiple databases. Natural isolation, simple cleanup -- delete the catalog and everything goes with it.
 - **A lotta nothing to operate.** Table Storage is serverless. Lucene runs in-process. No clusters, no connection pools, no ops team required.
@@ -43,30 +43,26 @@ Any C# class works out of the box -- no attributes required. AutoQueryable (on b
 ```csharp
 public class Actor
 {
-    public string Username { get; set; } = "";
+    public string Id { get; set; } = "";
     public string DisplayName { get; set; } = "";
 }
 
 // Create a catalog with a connection string (Azure production)
 var catalog = new LottaCatalog("myapp", connectionString);
 
-// Or use the Use*() extension methods to pick a provider
-var catalog = new LottaCatalog("myapp", catalog => catalog.UseAzure(connectionString));
-var catalog = new LottaCatalog("myapp", catalog => catalog.UseMemory());
-var catalog = new LottaCatalog("myapp", catalog => catalog.UseFileSystem(@"C:\data\myapp"));
-var catalog = new LottaCatalog("myapp", catalog => catalog.UseSQLite(@"C:\data"));
-
-// Create a database 
+// Create a database "Actors"
 var db = await catalog.GetDatabaseAsync("Actors");
 
-// save an object
-await db.SaveAsync(new Actor { Username = "alice", DisplayName = "Alice" });
+// save an Actor into it.
+await db.SaveAsync(new Actor { Id = "alice", DisplayName = "Alice Buttercup" });
 
-// get an object
+// get an object back out
 var actor = await db.GetAsync<Actor>("alice");
 
 // search for an object
-var found = db.Search<Actor>().Where(a => a.DisplayName == "Alice").ToList();
+var found = db.Search<Actor>().Where(a => a.DisplayName == "Alice Buttercup").ToList();
+
+await db.DeleteAsync("alice");
 ```
 
 ## Documentation
