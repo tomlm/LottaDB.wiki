@@ -126,7 +126,7 @@ The result is what LINQ to Objects gives for the same data: `Skip`, `Take`, `Fir
 
 From LottaDB 5.3.0, a join runs inside Lucene, without loading both sides, when:
 
-- one key is a `[Key]` property, and
+- one key is a string `[Key]` property (a numeric key is joined in memory), and
 - the other is a string property indexed as `NotAnalyzed`, and
 - both sides are `db.Search<T>()` queries on the same database.
 

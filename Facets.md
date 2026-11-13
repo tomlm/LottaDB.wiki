@@ -105,4 +105,5 @@ foreach (var bucket in facets.For(p => p.Price))
 
 - `Search<object>()` returns a plain list, not a Lucene query, so it has no facets. Use a typed `Search<T>()`.
 - Asking for counts on a property that isn't declared as a facet throws.
+- With a `join`, counts cover the objects that join only when the join runs inside Lucene (see [[Search and LINQ]]). A join done in memory does not narrow the search, so its counts cover every object the query matched before the join.
 - The first facet query after the index changes builds a lookup table for the new index state, so it is slower than the ones after it.
