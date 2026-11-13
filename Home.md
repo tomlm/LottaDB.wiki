@@ -80,6 +80,7 @@ await db.DeleteAsync("alice");
 - [[CRUD Operations]] -- Save, Get, Delete, Change, bulk ops
 - [[Search and LINQ]] -- Full-text search, LINQ queries, joins
 - [[Vector Search]] -- Embeddings, .Similar() queries
+- [[Facets]] -- Value and range counts alongside search results
 
 ### Advanced
 - [[Concurrency]] -- Optimistic concurrency, ChangeAsync, parallel safety

@@ -75,6 +75,9 @@ var results = db.Search<Note>("Title:foo AND bar").ToList();
 | `Any()` / `Any(predicate)` | `TotalHits > 0` |
 | `Count()` / `LongCount()` | `TotalHits` |
 | `Min` / `Max` | `Sort` ascending/descending + `Take(1)` |
+| `Sum` / `Average` / `Distinct` / `All` / `Aggregate` / `Contains(item)` | Run on the loaded results (the query's filters still run in Lucene) |
+| `join` | Lucene join query when the keys allow it, otherwise joined in memory (see [Joins](#joins)) |
+| `.Facets(out var facets, ...)` | Facet counts in the same search (see [[Facets]]) |
 | `Where(d => d.Field.Query("text*"))` | Parsed Lucene query on a specific field |
 | `Where(d => d.Query("text*"))` | Parsed Lucene query on default search property |
 | `Where(d => d.Field.Similar("text"))` | `VectorQuery` on field (KNN or cosine similarity) |
@@ -107,10 +110,9 @@ An empty collection matches nothing (returns zero results).
 
 ## Joins
 
-LINQ `join` syntax works across document types. The library materializes both sides via separate Lucene searches and joins them in memory. A semi-join optimization uses `TermsFilter` to push the outer key values into the inner query, so only matching inner documents are fetched.
+LINQ `join` works across object types in the same database:
 
 ```csharp
-// Single join
 var results = (
     from note in db.Search<Note>()
     join actor in db.Search<Actor>() on note.AuthorId equals actor.Username
@@ -118,7 +120,65 @@ var results = (
 ).ToList();
 ```
 
-Multiple joins chain naturally:
+The result is what LINQ to Objects gives for the same data: `Skip`, `Take`, `First`, `Count` and `Any` apply to the joined rows, and `where` and `orderby` after the join can use either side.
+
+### Joins that run inside Lucene
+
+From LottaDB 5.3.0, a join runs inside Lucene, without loading both sides, when:
+
+- one key is a `[Key]` property, and
+- the other is a string property indexed as `NotAnalyzed`, and
+- both sides are `db.Search<T>()` queries on the same database.
+
+```csharp
+public class Actor
+{
+    [Key]
+    public string Username { get; set; } = "";
+}
+
+public class Note
+{
+    [Key]
+    public string NoteId { get; set; } = "";
+
+    [Queryable(QueryableMode.NotAnalyzed)]   // foreign key: one exact term
+    public string AuthorId { get; set; } = "";
+}
+```
+
+How much is saved depends on what the query returns:
+
+- **One side returned** (`select note`, `Count()`, `Any()`): the other side becomes a filter on the search. Only the returned objects are loaded, and `OrderBy`, `Skip` and `Take` run in Lucene.
+- **Both sides returned** (`select new { note.Content, actor.DisplayName }`): the rows are built in memory, but only objects that have a match on the other side are loaded.
+
+```csharp
+// Notes written by German actors, newest first, one page. Actors are never loaded.
+var page = (
+    from note in db.Search<Note>()
+    join actor in db.Search<Actor>(a => a.Country == "DE") on note.AuthorId equals actor.Username
+    orderby note.Published descending
+    select note
+).Take(20).ToList();
+```
+
+### Joins that run in memory
+
+Any other join still works: each side is searched, then the rows are joined in memory. That includes joins on:
+
+- an analyzed string (the default for `[Queryable]` strings, including auto-queryable ones),
+- a number, date or `Guid`,
+- a computed or composite key (`on a.X + a.Y equals ...`),
+- a key from a custom `SetKey(x => ...)` expression,
+- objects in two different databases, or a local list.
+
+Filters on each side still run in Lucene first. To move such a join into Lucene, declare the foreign key as `[Queryable(QueryableMode.NotAnalyzed)]`.
+
+Group joins (`join ... into`) are not supported.
+
+### More examples
+
+Multiple joins chain naturally; each one is decided separately:
 
 ```csharp
 var results = (
@@ -126,16 +186,6 @@ var results = (
     join author in db.Search<Actor>() on article.AuthorId equals author.Username
     join category in db.Search<Category>() on article.CategoryId equals category.Id
     select new { article.Title, author.DisplayName, category.Label }
-).ToList();
-```
-
-Where clauses on the outer side are pushed into Lucene before the join:
-
-```csharp
-var results = (
-    from note in db.Search<Note>().Where(n => n.Content.Contains("lucene"))
-    join actor in db.Search<Actor>() on note.AuthorId equals actor.Username
-    select new { note.Content, actor.DisplayName }
 ).ToList();
 ```
 
@@ -150,3 +200,14 @@ var results = db.Search<Note>()
         (note, actor) => new { note.Content, actor.DisplayName })
     .ToList();
 ```
+
+## Changes in 5.3.0
+
+LottaDB 5.3.0 moves to Lucene.Net.Linq 4.8.8, which changed some results to match LINQ to Objects. If you upgrade, check queries that do any of these:
+
+- **`OrderBy` after `OrderBy`:** the later one is now the primary sort and the earlier one breaks ties. Before, the first was primary. `ThenBy` is unchanged.
+- **`Where` or `OrderBy` after `Take`/`Skip`:** they now apply to the page. Before, they ran ahead of the paging.
+- **`Count()` after `Take`:** it now honours the `Take`.
+- **`Min`/`Max`/`First` after `Take`/`Skip`:** they now answer for the page.
+- **Joins:** paging and `Count`/`Any` now apply to the joined rows. Before, they applied to the first query, ahead of the join.
+- **`Sum`, `Average`, `Distinct`, `All`, `Aggregate`:** they now work; before, they threw. They read every matching object, so filter first.
