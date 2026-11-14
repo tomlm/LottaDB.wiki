@@ -174,6 +174,8 @@ Any other join still works: each side is searched, then the rows are joined in m
 
 Filters on each side still run in Lucene first. To move such a join into Lucene, declare the foreign key as `[Queryable(QueryableMode.NotAnalyzed)]`.
 
+A join to a `[Key]` or a `NotAnalyzed` property is case-sensitive, whichever way it runs: `Bob` joins `Bob`, not `bob`. A join between two analyzed strings compares them as they are indexed, so single words join case-insensitively.
+
 Group joins (`join ... into`) are not supported.
 
 ### More examples
@@ -203,7 +205,7 @@ var results = db.Search<Note>()
 
 ## Changes in 5.3.0
 
-LottaDB 5.3.0 moves to Lucene.Net.Linq 4.8.8, which changed some results to match LINQ to Objects. If you upgrade, check queries that do any of these:
+LottaDB 5.3.0 moves to Lucene.Net.Linq 4.8.10, which changed some results to match LINQ to Objects. If you upgrade, check queries that do any of these:
 
 - **`OrderBy` after `OrderBy`:** the later one is now the primary sort and the earlier one breaks ties. Before, the first was primary. `ThenBy` is unchanged.
 - **`Where` or `OrderBy` after `Take`/`Skip`:** they now apply to the page. Before, they ran ahead of the paging.
@@ -211,3 +213,4 @@ LottaDB 5.3.0 moves to Lucene.Net.Linq 4.8.8, which changed some results to matc
 - **`Min`/`Max`/`First` after `Take`/`Skip`:** they now answer for the page.
 - **Joins:** paging and `Count`/`Any` now apply to the joined rows. Before, they applied to the first query, ahead of the join.
 - **`Sum`, `Average`, `Distinct`, `All`, `Aggregate`:** they now work; before, they threw. They read every matching object, so filter first.
+- **`Similar()` with other conditions:** the other conditions now narrow the objects before the nearest are chosen, also when they are in a separate `Where`. Before, a separate `Where` was applied after the nearest K were chosen and could leave too few rows. `Skip(5).Take(5)` now returns the sixth to tenth nearest.
