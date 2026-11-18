@@ -204,7 +204,7 @@ await db.SaveAsync(new JsonSchema
 await db.DeleteAsync<JsonSchema>("Person");
 ```
 
-The built-in `On<JsonSchema>` handler detects property changes and triggers a selective reindex -- only the affected type's Lucene entries are rebuilt.
+The built-in `JsonSchema` handler detects property changes and triggers a selective reindex -- only the affected type's Lucene entries are rebuilt.
 
 ## Compared to POCOs
 

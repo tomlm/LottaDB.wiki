@@ -9,7 +9,7 @@ LottaDB uses a two-level hierarchy:
 Catalog ("userX")          <- one Azure Table "userX", one blob container "/userX"
 +-- Database "notes"            <- PartitionKey="notes", Lucene index at userX/notes
 |   +-- Store<Note>()
-|   +-- On<Note>(handler)
+|   +-- Rules.When<Note>().Do(handler)
 +-- Database "todos"            <- PartitionKey="todos", Lucene index at userX/todos
 |   +-- Store<Todo>()
 +-- Database "settings"         <- PartitionKey="settings", Lucene index at userX/settings

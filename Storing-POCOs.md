@@ -186,16 +186,13 @@ config.Store<Article>(s =>
 
 Now `Search<Article>("lucene")` targets `Content`, while `a.Title.Query("lucene")` still targets `Title` directly.
 
-## Triggers
+## Rules
 
-Register handlers that run after save or delete:
+Register rules that run after a save or delete:
 
 ```csharp
-config.On<Note>(async (note, kind, db) =>
-{
-    if (kind == TriggerKind.Saved)
-        Console.WriteLine($"Note saved: {note.NoteId}");
-});
+config.Rules.When<Note>().Do(async (note, db, ct) =>
+    Console.WriteLine($"Note saved: {note.NoteId}"));
 ```
 
-See [[Triggers and Views]] for materialized views and cascading handlers.
+See [[Triggers and Views]] for materialized views, cascading rules and queued rules.

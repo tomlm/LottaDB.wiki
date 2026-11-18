@@ -92,9 +92,9 @@ var db = await catalog.GetDatabaseAsync("social", config =>
 {
     config.Store<Actor>();
     config.Store<Note>();
-    config.On<Note>(async (note, kind, db, ct) =>
+    config.Rules.When<Note>().Do(async (note, db, ct) =>
     {
-        // trigger logic
+        // rule logic
     });
 });
 ```
@@ -121,19 +121,18 @@ config.Store<Note>(s =>
 
 See [[Storing POCOs]] for the full fluent API.
 
-### On<T>() -- register handlers
+### Rules -- what to do on save and delete
 
-Handlers run inline after every save or delete:
+`config.Rules.When<T>(filter)` starts a rule for saves, `config.Rules.WhenDeleted<T>(filter)` one for deletes. `.Do(...)` runs inline in the save; `.Queue(name, ...)` runs later from a queue:
 
 ```csharp
-config.On<Note>(async (note, kind, db, ct) =>
-{
-    if (kind == TriggerKind.Saved)
-        await db.SaveAsync(new NoteView { ... }, ct);
-});
+config.Rules.When<Note>(n => n.IsPublished)
+      .Do(async (note, db, ct) => await db.SaveAsync(new NoteView { ... }, ct))
+      .Queue("notify-followers", Notify).Priority(5);
+config.Rules.WhenDeleted<Note>().Do(RemoveFeedView);
 ```
 
-See [[Triggers and Views]] for materialized views and cascading handlers.
+A rule with no action makes opening the database throw. See [[Triggers and Views]] for materialized views, filters and queued rules.
 
 ### OnUpload() -- blob metadata extraction
 
@@ -174,6 +173,9 @@ config.Store<Note>(s =>
 | --- | --- | --- | --- |
 | `AutoCommitDelay` | `int` | (framework default) | Interval in milliseconds for automatic Lucene search commits |
 | `AutoKeyProperties` | `string[]` | `id, _id, key, _key, pk, primaryKey, uuid, guid` | Convention-based key property names for auto-detection. First match wins (case-insensitive). |
+| `QueueMode` | `QueueMode` | `Auto` | Whether queued rules run by themselves (`Auto`) or only in `db.DrainAsync()` (`Manual`) |
+| `MaxQueueHops` | `int` | `16` | How long a chain of queued rules triggering one another may get before the next link is set aside |
+| `Rules` | `RuleSet` | | Where rules are added: `Rules.When<T>()`, `Rules.WhenDeleted<T>()` |
 
 ## Full example
 
@@ -195,20 +197,14 @@ var db = await catalog.GetDatabaseAsync("notes", config =>
 
     config.Store<NoteView>();
 
-    config.On<Note>(async (note, kind, db, ct) =>
+    config.Rules.When<Note>().Do((note, db, ct) => db.SaveAsync(new NoteView
     {
-        if (kind == TriggerKind.Deleted)
-        {
-            await db.DeleteManyAsync<NoteView>(nv => nv.NoteId == note.NoteId, ct);
-            return;
-        }
-        await db.SaveAsync(new NoteView
-        {
-            Id = $"nv-{note.NoteId}",
-            NoteId = note.NoteId,
-            Content = note.Content,
-        }, ct);
-    });
+        Id = $"nv-{note.NoteId}",
+        NoteId = note.NoteId,
+        Content = note.Content,
+    }, ct));
+    config.Rules.WhenDeleted<Note>().Do((note, db, ct) =>
+        db.DeleteManyAsync<NoteView>(nv => nv.NoteId == note.NoteId, ct));
 
     config.OnUpload();
 });

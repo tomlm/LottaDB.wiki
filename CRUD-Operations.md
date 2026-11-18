@@ -36,7 +36,7 @@ await db.SaveAsync(actor);
 
 ## SaveManyAsync()
 
-Save multiple objects in bulk. Table storage writes are batched transactionally (auto-flushed at 100 ops). On<T> handlers run after each batch commit. Each entity is annotated with its ETag from the batch response.
+Save multiple objects in bulk. Table storage writes are batched transactionally (auto-flushed at 100 ops). Inline rules (`Rules.When<T>().Do`) run after each batch commit. Each entity is annotated with its ETag from the batch response.
 
 ```csharp
 await db.SaveManyAsync([actor1, actor2, note1]);
