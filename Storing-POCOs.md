@@ -195,4 +195,4 @@ config.Rules.When<Note>().Do(async (note, db, ct) =>
     Console.WriteLine($"Note saved: {note.NoteId}"));
 ```
 
-See [[Triggers and Views]] for materialized views, cascading rules and queued rules.
+See [[Rules and Views]] for materialized views, cascading rules and queued rules.

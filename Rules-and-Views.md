@@ -2,7 +2,7 @@
 
 ## Rules
 
-A rule says what to do when objects of a type are saved or deleted. Rules live under `Rules` on the configuration. Each names a type and an optional filter, then one or more actions:
+A rule says what to do when objects of a type are saved or deleted. Rules are like database triggers, except that they never roll back the save (an inline rule's exception goes into the save's `ObjectResult.Errors` and the object stays saved) and they can also queue durable work. Rules live under `Rules` on the configuration. Each names a type and an optional filter, then one or more actions:
 
 - `.Do(handler)` runs inline, inside the save, after the object is written and indexed.
 - `.Queue(name, handler)` runs later, from a queue, outside the write lock, and is retried until it succeeds.
@@ -43,7 +43,7 @@ Queued rules can only be added in the configuration.
 
 ## Materialized views
 
-Use inline rules to build derived objects that stay in sync automatically. Whenever a rule runs you can create, update or delete other objects.
+Use inline rules to build derived objects that stay in sync automatically. Inside an inline rule, search already reflects the change that triggered it: the object is indexed before any rule runs. Whenever a rule runs you can create, update or delete other objects.
 
 ```csharp
 public class NoteView

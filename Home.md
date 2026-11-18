@@ -84,7 +84,7 @@ await db.DeleteAsync("alice");
 
 ### Advanced
 - [[Concurrency]] -- Optimistic concurrency, ChangeAsync, parallel safety
-- [[Triggers and Views]] -- rules (inline and queued), materialized views
+- [[Rules and Views]] -- rules (inline and queued), materialized views
 - [[Blob Storage]] -- Upload, download, metadata extraction
 - [[Schema Migration]] -- Automatic index rebuilds
 - [[Testing]] -- Storage providers, test patterns

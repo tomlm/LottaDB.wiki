@@ -132,7 +132,7 @@ config.Rules.When<Note>(n => n.IsPublished)
 config.Rules.WhenDeleted<Note>().Do(RemoveFeedView);
 ```
 
-A rule with no action makes opening the database throw. See [[Triggers and Views]] for materialized views, filters and queued rules.
+A rule with no action makes opening the database throw. See [[Rules and Views]] for materialized views, filters and queued rules.
 
 ### OnUpload() -- blob metadata extraction
 
