@@ -29,7 +29,7 @@ config.Rules.When<Note>(n => n.IsPublished).Do(UpdateFeedView);
 config.Rules.WhenDeleted<Note>(n => n.IsPublished).Do(RemoveFeedView);
 ```
 
-A filter that throws puts its error in the save's `ObjectResult.Errors`; the save still happens.
+A filter that throws puts its error in the save's `ObjectResult.Errors`; the save still happens. Filters are expressions. One on indexed (`[Queryable]`) properties compared with constants lets `db.RequeueAsync(name)` (backfill) find the matching objects through the search index; one the index cannot express, such as comparing two fields, makes it read every object. For those, store a flag such as `NeedsSummary` and filter on that.
 
 ### Rules on an open database
 
