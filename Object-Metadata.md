@@ -56,7 +56,7 @@ await db.SaveAsync(updated);               // conditional write
 
 ## JSON Documents
 
-The same metadata works with `JsonDocument` for [[JsonSchema]]:
+The same metadata works with `JsonDocument` for [[JsonSchema|Storing JSON]]:
 
 ```csharp
 var doc = await db.GetAsync(key);
@@ -77,11 +77,11 @@ Metadata is stored in a single `ConditionalWeakTable<object, ObjectMetadata>` ke
 
 ## What rules keep beside an object
 
-`Maintain` rules keep two more values beside objects, in the same way and never in their JSON. They are internal: there are no public methods for them.
+`Materialize` rules keep two more values beside objects, in the same way and never in their JSON. They are internal: there are no public methods for them.
 
 | Value | On | What it holds |
 | --- | --- | --- |
-| `_produced` | An object that a `Maintain` rule produces other objects from | The keys of those objects, per rule |
-| `_source` | An object a `Maintain` rule produced | The rule and the key of the object it was produced from |
+| `_produced` | An object that a `Materialize` rule produces other objects from | The keys of those objects, per rule |
+| `_source` | An object a `Materialize` rule produced | The rule and the key of the object it was produced from |
 
-Loading an object and saving it keeps both. See [[Rules and Views]] and [[Architecture]].
+Loading an object and saving it keeps both. See [[Materialized Objects]] and [[Architecture]].

@@ -10,7 +10,7 @@
 - **A lotta power, without a lotta work.** Store any POCO/JSON objects with no configuration. AutoQueryable indexes every simple-type property automatically, identifying key by convention.
 - **A lotta LINQ.** `GetManyAsync<T>()` and `Search<T>()`, .Where(), .OrderBy() etc.
 - **A lotta fidelity.** Full object roundtrip. Lists, dictionaries, nested objects -- everything survives.
-- **A lotta views.** Rules build materialized views with plain C#: `Rules.When<T>().Maintain(...)` keeps derived objects in step with their source. No event buses -- just code. Slow work goes in `.Update(...)` and `.Then(...)`, delayed work in `.After(...)` and `.At(...)`, and schedules in `Rules.Every(...)`.
+- **A lotta views.** Rules build materialized views with plain C#: `Rules.When<T>().Materialize(...)` keeps derived objects in step with their source. No event buses -- just code. `.Do(...)` runs a task and `.Modify(...)` changes the object, inside the save; `.DoQueued(...)`, `.ModifyQueued(...)` and `.MaterializeQueued(...)` do the same from a queue, with retries. `.After(...)`, `.At(...)` and `Rules.Every(...)` run work later and on a schedule.
 - **A lotta tenants.** One catalog per tenant with multiple databases. Natural isolation, simple cleanup -- delete the catalog and everything goes with it.
 - **A lotta nothing to operate.** Table Storage is serverless. Lucene runs in-process. No clusters, no connection pools, no ops team required.
 - **A lotta schema safety.** Schema changes are detected automatically -- when your type registrations change, the Lucene index is rebuilt on startup.
@@ -84,8 +84,16 @@ await db.DeleteAsync("alice");
 
 ### Advanced
 - [[Concurrency]] -- Optimistic concurrency, ChangeAsync, parallel safety
-- [[Rules and Views]] -- rules (inline, queued, delayed and scheduled), materialized views
 - [[Blob Storage]] -- Upload, download, metadata extraction
 - [[Schema Migration]] -- Automatic index rebuilds
 - [[Testing]] -- Storage providers, test patterns
 - [[Configuration]] -- Catalog options, providers, Lucene settings
+
+### Rules
+- [[Rules]] -- Overview: events, actions, the whole API
+- [[Rule Events]] -- When a rule fires: When, WhenDeleted, Every, filters, Changed, After, At
+- [[Rule Actions]] -- What a rule does: Do, DoQueued, Modify, ModifyQueued, Materialize, MaterializeQueued
+- [[Materialized Objects]] -- Views and other derived objects kept in step with their source
+- [[Background Work]] -- Expensive work off the save: summaries, embeddings, email, webhooks
+- [[Scheduled and Delayed Work]] -- Cron-style periodic tasks, reminders, expiry
+- [[Operating Rules]] -- Queues, retries, status, backfill, testing, settings

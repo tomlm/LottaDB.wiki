@@ -123,17 +123,18 @@ See [[Storing POCOs]] for the full fluent API.
 
 ### Rules -- what to do on save and delete
 
-`config.Rules.When<T>(filter)` starts a rule for saves, `config.Rules.WhenDeleted<T>(filter)` one for deletes, and `config.Rules.Every(...)` a schedule. A verb says what kind of work it is: `.Do(...)` runs inline in the save, `.Maintain(...)` keeps other objects in step, `.Update(...)` and `.Then(...)` run later from a queue:
+`config.Rules.When<T>(filter)` starts a rule for saves, `config.Rules.WhenDeleted<T>(filter)` one for deletes, and `config.Rules.Every(...)` a schedule. The action says what kind of work it is: `.Do(...)` runs a task and `.Modify(...)` changes the object, both inside the save; `.DoQueued(...)` and `.ModifyQueued(...)` do the same later, from a queue; `.Materialize(...)` keeps other objects in step, in the save, and `.MaterializeQueued(...)` from a queue:
 
 ```csharp
-config.Rules.When<Note>().Maintain(note => new NoteView { Id = $"nv-{note.NoteId}", Content = note.Content });
-config.Rules.When<Note>(n => Changed(n.Content)).Update(Summarize);
-config.Rules.When<Note>(n => Changed(n.IsPublished) && n.IsPublished).Then(NotifyFollowers);
+config.Rules.When<Note>().Materialize(note => new NoteView { Id = $"nv-{note.NoteId}", Content = note.Content });
+config.Rules.When<Note>().Modify(StampModifiedAt);
+config.Rules.When<Note>(n => Changed(n.Content)).ModifyQueued(Summarize);
+config.Rules.When<Note>(n => Changed(n.IsPublished) && n.IsPublished).DoQueued(NotifyFollowers);
 config.Rules.WhenDeleted<Note>().Do(RemoveFromFeed);
-config.Rules.Every("0 2 * * *").Then(NightlyCleanup);
+config.Rules.Every("0 2 * * *").Do(NightlyCleanup);
 ```
 
-A rule with no action makes opening the database throw. See [[Rules and Views]] for the verbs, filters, `Changed(...)`, timing and schedules.
+A rule with no action makes opening the database throw. See [[Rules]] for an overview, [[Rule Events]] for filters, `Changed(...)`, timing and schedules, and [[Rule Actions]] for the verbs.
 
 ### OnUpload() -- blob metadata extraction
 
@@ -203,7 +204,7 @@ var db = await catalog.GetDatabaseAsync("notes", config =>
     config.Store<NoteView>();
 
     // Keeps one NoteView per note: saved with it, changed with it, deleted with it.
-    config.Rules.When<Note>().Maintain(note => new NoteView
+    config.Rules.When<Note>().Materialize(note => new NoteView
     {
         Id = $"nv-{note.NoteId}",
         NoteId = note.NoteId,

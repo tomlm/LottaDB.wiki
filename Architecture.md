@@ -9,7 +9,7 @@ LottaDB uses a two-level hierarchy:
 Catalog ("userX")          <- one Azure Table "userX", one blob container "/userX"
 +-- Database "notes"            <- PartitionKey="notes", Lucene index at userX/notes
 |   +-- Store<Note>()
-|   +-- Rules.When<Note>().Maintain(projection)
+|   +-- Rules.When<Note>().Materialize(projection)
 +-- Database "todos"            <- PartitionKey="todos", Lucene index at userX/todos
 |   +-- Store<Todo>()
 +-- Database "settings"         <- PartitionKey="settings", Lucene index at userX/settings
@@ -92,21 +92,21 @@ Rules add three things to a database. None of them is in an object's JSON.
 
 | What | Where | For |
 | --- | --- | --- |
-| Rule queues | One queue per concrete object type, with a poison queue beside it | `Update`, `Then` and queued `Maintain` |
-| `_produced` and `_source` | Columns beside the object, next to `_type` and the ETag | `Maintain` |
+| Rule queues | One queue per concrete object type, with a poison queue beside it | `DoQueued`, `ModifyQueued`, `MaterializeQueued`, delayed actions, and `Materialize` refreshes |
+| `_produced` and `_source` | Columns beside the object, next to `_type` and the ETag | `Materialize` |
 | `RuleSchedule` records | One stored object per schedule | `Rules.Every` |
 
 ### Queues
 
 - A save sends **one message** to the queue of the object's concrete type, listing the rules the save matched: `{ "key": "n1", "etag": "e7", "rules": ["Note/summarize", "Note/notify"] }`. The message never holds the object.
-- A pump takes a message, reads the object once, and runs the listed rules in order: `Update`, then `Maintain`, then `Then`. Two runs for the same object never overlap within a process.
+- A pump takes a message, reads the object once, and runs the listed rules in order: `ModifyQueued`, then `MaterializeQueued` and any `Materialize` refresh, then `DoQueued`. Two runs for the same object never overlap within a process.
 - **A rule that fails is retried by itself.** The message is replaced in place by one that lists only what is left, hidden for a delay that doubles. After `RuleMaxAttempts` failures the rule's work is set aside in the type's poison queue.
 - A delayed rule (`After`, `At`) gets a message of its own with a due time, hidden until then. A message that comes up early is hidden again, which is how waits longer than the 7 days a queue can hide a message are made.
 - The queues are the only state rules keep about waiting work. There are no rows per rule or per object.
 
 ### Ownership of produced objects
 
-`Maintain` records ownership on both sides:
+`Materialize` records ownership on both sides:
 
 | Where | What | Example |
 | --- | --- | --- |
@@ -123,4 +123,4 @@ Each schedule has one `RuleSchedule` record with its next time. A process claims
 
 ### Storage providers
 
-Every built-in provider (Azure, Memory, FileSystem, SQLite, Lucene) supplies queue storage. A database with an `Update`, `Maintain` or `Then` rule on a catalog with no queue storage throws `NotSupportedException` when it is opened. Schedules need no queue storage.
+Every built-in provider (Azure, Memory, FileSystem, SQLite, Lucene) supplies queue storage. A database with a `DoQueued`, `ModifyQueued`, `Materialize` or delayed rule on a catalog with no queue storage throws `NotSupportedException` when it is opened. Schedules need no queue storage.

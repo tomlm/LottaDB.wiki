@@ -195,4 +195,4 @@ config.Rules.When<Note>().Do(async (note, context, ct) =>
     Console.WriteLine($"Note saved: {note.NoteId}"));
 ```
 
-See [[Rules and Views]] for materialized views (`Maintain`), background work (`Update`, `Then`), delays and schedules.
+See [[Rules]] for an overview, [[Materialized Objects]] for `Materialize`, [[Background Work]] for `DoQueued` and `ModifyQueued`, and [[Scheduled and Delayed Work]] for delays and schedules.

@@ -20,7 +20,7 @@ The schema hash includes an `IndexFormatVersion` constant so Lucene document for
 
 ## Dynamic schema changes
 
-[[JsonSchema]] entities are loaded from Table Storage at startup and included in the schema hash. When you update a `JsonSchema` at runtime, the built-in `JsonSchema` handler detects the change and triggers a **selective reindex** -- only that document type's Lucene entries are rebuilt, not the entire index.
+[[JsonSchema|Storing JSON]] entities are loaded from Table Storage at startup and included in the schema hash. When you update a `JsonSchema` at runtime, the built-in `JsonSchema` handler detects the change and triggers a **selective reindex** -- only that document type's Lucene entries are rebuilt, not the entire index.
 
 ```csharp
 // Add a new queryable property -- triggers reindex of Person documents only
