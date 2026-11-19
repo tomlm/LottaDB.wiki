@@ -200,7 +200,7 @@ static async Task Summarize(Note note, RuleContext context, CancellationToken ct
 | The filter names inputs with [`Changed()`](Rule-Events#changed-only-when-something-changed), they are still the same, and nobody touched the properties the handler set | Only the handler's properties are applied to the newer version |
 | Anything else | The result is dropped. A save that changed the inputs queued a fresh run. |
 
-The handler is never called again because of a conflict. This is why an `.ModifyQueued()` rule's filter should name its inputs with [`Changed()`](Rule-Events#changed-only-when-something-changed).
+The handler is never called again because of a conflict. This is why a `.ModifyQueued()` rule's filter should name its inputs with [`Changed()`](Rule-Events#changed-only-when-something-changed).
 
 More: [[Background Work]].
 
