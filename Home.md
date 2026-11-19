@@ -10,7 +10,7 @@
 - **A lotta power, without a lotta work.** Store any POCO/JSON objects with no configuration. AutoQueryable indexes every simple-type property automatically, identifying key by convention.
 - **A lotta LINQ.** `GetManyAsync<T>()` and `Search<T>()`, .Where(), .OrderBy() etc.
 - **A lotta fidelity.** Full object roundtrip. Lists, dictionaries, nested objects -- everything survives.
-- **A lotta views.** Rules (`Rules.When<T>().Do(...)`) build materialized views with plain C#. No event buses, no eventual consistency -- just inline code. Slow work goes in queued rules (`.Queue(...)`).
+- **A lotta views.** Rules build materialized views with plain C#: `Rules.When<T>().Maintain(...)` keeps derived objects in step with their source. No event buses -- just code. Slow work goes in `.Update(...)` and `.Then(...)`, delayed work in `.After(...)` and `.At(...)`, and schedules in `Rules.Every(...)`.
 - **A lotta tenants.** One catalog per tenant with multiple databases. Natural isolation, simple cleanup -- delete the catalog and everything goes with it.
 - **A lotta nothing to operate.** Table Storage is serverless. Lucene runs in-process. No clusters, no connection pools, no ops team required.
 - **A lotta schema safety.** Schema changes are detected automatically -- when your type registrations change, the Lucene index is rebuilt on startup.
@@ -84,7 +84,7 @@ await db.DeleteAsync("alice");
 
 ### Advanced
 - [[Concurrency]] -- Optimistic concurrency, ChangeAsync, parallel safety
-- [[Rules and Views]] -- rules (inline and queued), materialized views
+- [[Rules and Views]] -- rules (inline, queued, delayed and scheduled), materialized views
 - [[Blob Storage]] -- Upload, download, metadata extraction
 - [[Schema Migration]] -- Automatic index rebuilds
 - [[Testing]] -- Storage providers, test patterns

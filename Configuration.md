@@ -92,9 +92,9 @@ var db = await catalog.GetDatabaseAsync("social", config =>
 {
     config.Store<Actor>();
     config.Store<Note>();
-    config.Rules.When<Note>().Do(async (note, db, ct) =>
+    config.Rules.When<Note>().Do(async (note, context, ct) =>
     {
-        // rule logic
+        // rule logic; context.Db is the database
     });
 });
 ```
@@ -123,16 +123,17 @@ See [[Storing POCOs]] for the full fluent API.
 
 ### Rules -- what to do on save and delete
 
-`config.Rules.When<T>(filter)` starts a rule for saves, `config.Rules.WhenDeleted<T>(filter)` one for deletes. `.Do(...)` runs inline in the save; `.Queue(name, ...)` runs later from a queue:
+`config.Rules.When<T>(filter)` starts a rule for saves, `config.Rules.WhenDeleted<T>(filter)` one for deletes, and `config.Rules.Every(...)` a schedule. A verb says what kind of work it is: `.Do(...)` runs inline in the save, `.Maintain(...)` keeps other objects in step, `.Update(...)` and `.Then(...)` run later from a queue:
 
 ```csharp
-config.Rules.When<Note>(n => n.IsPublished)
-      .Do(async (note, db, ct) => await db.SaveAsync(new NoteView { ... }, ct))
-      .Queue("notify-followers", Notify).Priority(5);
-config.Rules.WhenDeleted<Note>().Do(RemoveFeedView);
+config.Rules.When<Note>().Maintain(note => new NoteView { Id = $"nv-{note.NoteId}", Content = note.Content });
+config.Rules.When<Note>(n => Changed(n.Content)).Update(Summarize);
+config.Rules.When<Note>(n => Changed(n.IsPublished) && n.IsPublished).Then(NotifyFollowers);
+config.Rules.WhenDeleted<Note>().Do(RemoveFromFeed);
+config.Rules.Every("0 2 * * *").Then(NightlyCleanup);
 ```
 
-A rule with no action makes opening the database throw. See [[Rules and Views]] for materialized views, filters and queued rules.
+A rule with no action makes opening the database throw. See [[Rules and Views]] for the verbs, filters, `Changed(...)`, timing and schedules.
 
 ### OnUpload() -- blob metadata extraction
 
@@ -173,9 +174,13 @@ config.Store<Note>(s =>
 | --- | --- | --- | --- |
 | `AutoCommitDelay` | `int` | (framework default) | Interval in milliseconds for automatic Lucene search commits |
 | `AutoKeyProperties` | `string[]` | `id, _id, key, _key, pk, primaryKey, uuid, guid` | Convention-based key property names for auto-detection. First match wins (case-insensitive). |
-| `QueueMode` | `QueueMode` | `Auto` | Whether queued rules run by themselves (`Auto`) or only in `db.DrainAsync()` (`Manual`) |
+| `QueueMode` | `QueueMode` | `Auto` | Whether queued rules and schedules run by themselves (`Auto`) or only in `db.DrainAsync()` (`Manual`) |
+| `MaxConcurrency` | `int` | `4` | How many objects' queued rules are worked on at once |
+| `RuleMaxAttempts` | `int` | `5` | Runs of a rule for an object before its work is set aside |
+| `RuleRetryDelay` | `TimeSpan` | 2 s | The wait before the second run; doubles each time, up to 5 minutes |
+| `RuleTimeout` | `TimeSpan` | 5 min | How long one run of a rule may take |
 | `MaxQueueHops` | `int` | `16` | How long a chain of queued rules triggering one another may get before the next link is set aside |
-| `Rules` | `RuleSet` | | Where rules are added: `Rules.When<T>()`, `Rules.WhenDeleted<T>()` |
+| `Rules` | `RuleSet` | | Where rules are added: `Rules.When<T>()`, `Rules.WhenDeleted<T>()`, `Rules.Every(...)` |
 
 ## Full example
 
@@ -197,14 +202,13 @@ var db = await catalog.GetDatabaseAsync("notes", config =>
 
     config.Store<NoteView>();
 
-    config.Rules.When<Note>().Do((note, db, ct) => db.SaveAsync(new NoteView
+    // Keeps one NoteView per note: saved with it, changed with it, deleted with it.
+    config.Rules.When<Note>().Maintain(note => new NoteView
     {
         Id = $"nv-{note.NoteId}",
         NoteId = note.NoteId,
         Content = note.Content,
-    }, ct));
-    config.Rules.WhenDeleted<Note>().Do((note, db, ct) =>
-        db.DeleteManyAsync<NoteView>(nv => nv.NoteId == note.NoteId, ct));
+    });
 
     config.OnUpload();
 });

@@ -74,3 +74,14 @@ Metadata is stored in a single `ConditionalWeakTable<object, ObjectMetadata>` ke
 - Metadata set via `object` is readable via `T` and vice versa
 - Metadata is garbage-collected when the object is collected (no memory leaks)
 - The `[Key]` property lookup uses `obj.GetType()` (runtime type) with a `ConcurrentDictionary<Type, PropertyInfo?>` cache -- reflection happens once per type
+
+## What rules keep beside an object
+
+`Maintain` rules keep two more values beside objects, in the same way and never in their JSON. They are internal: there are no public methods for them.
+
+| Value | On | What it holds |
+| --- | --- | --- |
+| `_produced` | An object that a `Maintain` rule produces other objects from | The keys of those objects, per rule |
+| `_source` | An object a `Maintain` rule produced | The rule and the key of the object it was produced from |
+
+Loading an object and saving it keeps both. See [[Rules and Views]] and [[Architecture]].

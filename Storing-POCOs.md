@@ -191,8 +191,8 @@ Now `Search<Article>("lucene")` targets `Content`, while `a.Title.Query("lucene"
 Register rules that run after a save or delete:
 
 ```csharp
-config.Rules.When<Note>().Do(async (note, db, ct) =>
+config.Rules.When<Note>().Do(async (note, context, ct) =>
     Console.WriteLine($"Note saved: {note.NoteId}"));
 ```
 
-See [[Rules and Views]] for materialized views, cascading rules and queued rules.
+See [[Rules and Views]] for materialized views (`Maintain`), background work (`Update`, `Then`), delays and schedules.
