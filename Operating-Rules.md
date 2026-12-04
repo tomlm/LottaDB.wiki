@@ -20,6 +20,7 @@ How [[rules|Rules]] run once they are configured, and how to watch and steer the
 - A handler is given the object **as it is when the run comes up**. If the object was deleted meanwhile, the work is dropped.
 - Two runs for the same object never overlap within a process.
 - `MaxConcurrency` objects are worked on at once.
+- A [batch rule](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) takes up to its batch size of ready messages from a queue of its own and runs them as one call. Each message is still settled by itself. A message the batch cannot take (a retry, a second one for an object already in it) is put back, ready at once, and runs on its own.
 - With `QueueMode.Auto` (the default), queued work and schedules run by themselves while the database is open.
 
 Queued rules and [`.Materialize()`](Rule-Actions#materialize-keep-derived-objects) need queue storage. Every built-in provider (Azure, Memory, FileSystem, SQLite, Lucene) has it. A catalog without it throws `NotSupportedException` when the database opens.
@@ -140,7 +141,7 @@ Set on the configuration; see [[Configuration]].
 | `MaxConcurrency` | 4 | How many objects' queued rules are worked on at once |
 | `RuleMaxAttempts` | 5 | Runs of a rule for an object before its work is set aside |
 | `RuleRetryDelay` | 2 s | The wait before the second run; doubles each time, up to 5 minutes |
-| `RuleTimeout` | 5 min | How long one run of a rule may take |
+| `RuleTimeout` | 5 min | How long one run of a rule may take; a batch may take it for each of its objects |
 | `MaxQueueHops` | 16 | How long a chain of queued rules triggering one another may get before the next link is set aside |
 
 ## Keep in mind

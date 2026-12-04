@@ -21,6 +21,10 @@ Normally actions are executed **immediately** in the context of the Save/Change 
 | **On failure** | Reported in `ObjectResult.Errors`; the save still happens | Retried, then set aside |
 | **Runs** | Once | At least once |
 
+### Batch methods
+
+[**.DoQueuedBatch()**](#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) and [**.ModifyQueuedBatch()**](#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) are [`.DoQueued()`](#doqueued-run-a-task-from-the-queue) and [`.ModifyQueued()`](#modifyqueued-change-the-object-from-the-queue) for work whose cost is mostly per call: the handler is given several objects at once.
+
 ### Several actions
 
 Several actions may follow one event:
@@ -213,6 +217,77 @@ More: [[Background Work]].
 | The caller sees the change | When the save returns | On a later read |
 | Good for | Quick, certain work | Slow or unreliable work |
 
+## `.DoQueuedBatch()` and `.ModifyQueuedBatch()`: several objects in one call
+
+```csharp
+RuleBuilder<T> DoQueuedBatch(string name, int batchSize, BatchRuleHandler<T> handler)
+RuleBuilder<T> DoQueuedBatch(int batchSize, BatchRuleHandler<T> handler)        // named after the method
+RuleBuilder<T> ModifyQueuedBatch(string name, int batchSize, BatchRuleHandler<T> handler)
+RuleBuilder<T> ModifyQueuedBatch(int batchSize, BatchRuleHandler<T> handler)    // named after the method
+
+public delegate Task BatchRuleHandler<T>(RuleBatch<T> batch, CancellationToken cancellationToken);
+```
+
+```csharp
+// Tag mail in Outlook, 20 messages to one Graph $batch call
+config.Rules.When<Message>(m => Changed(m.Categories))
+    .DoQueuedBatch("outlook-tag", 20, async (batch, ct) =>
+    {
+        var responses = await graph.BatchAsync(batch.Select(b => Patch(b.Item, b.Context.IdempotencyKey)), ct);
+        foreach (var (item, response) in batch.Zip(responses))
+            if (!response.IsSuccess)
+                item.Fail(new HttpRequestException(response.Error));
+    });
+
+// Classify ten threads with one model call
+config.Rules.When<Thread>(t => Changed(t.Summary))
+    .ModifyQueuedBatch("classify", 10, async (batch, ct) =>
+    {
+        var answers = await model.ClassifyAsync(batch.Select(b => b.Item.Summary), ct);
+        foreach (var (item, answer) in batch.Zip(answers))
+            if (answer is null)
+                item.Fail(new InvalidDataException("no answer for this thread"));
+            else
+                item.Item.Topics = answer.Topics;
+    });
+```
+
+**Useful for:**
+
+- A service with a batch call: Graph's `$batch`, a bulk API.
+- A model given several texts at once: embeddings, classification, short summaries.
+- Any queued work whose cost is mostly the call, not the object.
+
+**The batch:**
+
+| | |
+| --- | --- |
+| `batch` | A `RuleBatch<T>`: a list of `RuleBatchItem<T>`, never empty, each a different object. Also `batch.Db` and `batch.Rule`. |
+| `batch[i].Item` | The object as it is when the batch runs. For `.ModifyQueuedBatch()`, a copy to edit. |
+| `batch[i].Context` | That object's own run: its `Attempt` and its `IdempotencyKey`. |
+| `batch[i].Fail(error)` | That object's work failed. The others are not affected. |
+| `batchSize` | The most objects one call is given: 1 to `Rule.MaxBatchSize` (32). |
+
+**How it behaves:**
+
+- **A batch is whatever is ready.** It never waits to fill: a single save is run at once, as a batch of one.
+- **Each object is still its own work.** When the handler returns, every object not marked with `Fail()` is done. A failed one is retried and set aside by itself, as for [`.DoQueued()`](#doqueued-run-a-task-from-the-queue). Throwing fails them all.
+- **Retries run alone.** Work that has failed before is never put in a batch, so one bad object cannot keep failing the others.
+- **Time.** A batch may take `RuleTimeout` for each of its objects.
+- **A queue of its own.** A batch rule's work is kept apart from the type's other queued rules, so it is not run in their order.
+- **One at a time when it must be:** `db.DrainAsync(max)` with a limit, and a retry, give the handler a batch of one.
+- A save of one of the batch's own objects inside the handler does not start the rule again.
+
+**`.ModifyQueuedBatch()` writes back** the copies the handler changed and did not fail, all together, each only if its object is still the version it was copied from. When one was saved by someone else meanwhile, each is written by itself, exactly as [`.ModifyQueued()`](#modifyqueued-change-the-object-from-the-queue) writes, with the same [conflict rules](#modifyqueued-change-the-object-from-the-queue). The result is that of a run for each object alone. A failed copy is never written, however far the handler got with it.
+
+To keep a service within its limits, give the rule a concurrency limit of its own; it then counts batches:
+
+```csharp
+.DoQueuedBatch("outlook-tag", 20, TagAsync, new QueuedRuleOptions { MaxConcurrency = 1 });   // one batch in flight
+```
+
+The `embed` rule LottaDB registers for vector fields is a `.ModifyQueuedBatch()`. See [[Vector Search]].
+
 ## `.Materialize()`: keep derived objects
 
 ```csharp
@@ -339,6 +414,7 @@ Actions that run from a queue, [`.Materialize()`](#materialize-keep-derived-obje
 | `.ModifyQueued(Summarize)` | `summarize`, from the method |
 | `.DoQueued(handlers.NotifyFollowersAsync)` | `notify-followers` (the `Async` suffix is dropped) |
 | `.DoQueued(async (n, c, ct) => ...)` | Throws `ArgumentException`: a lambda must be given a name |
+| `.DoQueuedBatch(20, TagAsync)` | `tag`, from the method |
 | `.After().Do(SendReminder)` | `send-reminder` |
 | `.Materialize(ProjectNoteView)` | `project-note-view`, from the method |
 | `.Materialize(note => new NoteView { ... })` | `note-view`, from the type produced |
@@ -348,7 +424,7 @@ Actions that run from a queue, [`.Materialize()`](#materialize-keep-derived-obje
 
 | Action | What happens to the old name's work |
 | --- | --- |
-| [`.DoQueued()`](#doqueued-run-a-task-from-the-queue), [`.ModifyQueued()`](#modifyqueued-change-the-object-from-the-queue), delayed [`.Do()`](#after-a-delay-do-and-modify) and [`.Modify()`](#after-a-delay-do-and-modify) | Waiting work is run once by all of the type's queued rules. Work that was set aside shows in `StatusAsync` as `Orphaned`. |
+| [`.DoQueued()`](#doqueued-run-a-task-from-the-queue), [`.ModifyQueued()`](#modifyqueued-change-the-object-from-the-queue), [the batch methods](#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call), delayed [`.Do()`](#after-a-delay-do-and-modify) and [`.Modify()`](#after-a-delay-do-and-modify) | Waiting work is run once by all of the type's queued rules. Work that was set aside shows in `StatusAsync` as `Orphaned`. |
 | [`.Materialize()`](#materialize-keep-derived-objects) | What the old name produced is handed to the new name the next time each source runs. |
 
 ## The order actions run in
@@ -358,5 +434,6 @@ Actions that run from a queue, [`.Materialize()`](#materialize-keep-derived-obje
 | In the save, before the write | [`.Modify()`](#modify-change-the-object-in-the-save), in the order added |
 | In the save, after the write | The built-in index handlers, then [`.Do()`](#do-run-a-task-in-the-save) and [`.Materialize()`](#materialize-keep-derived-objects) in the order added |
 | From the queue, for one save | [`.ModifyQueued()`](#modifyqueued-change-the-object-from-the-queue), then [`.MaterializeQueued()`](#materializequeued-keep-derived-objects-from-the-queue), then [`.DoQueued()`](#doqueued-run-a-task-from-the-queue) |
+| From a queue of its own | [The batch methods](#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call), not ordered with the rules above |
 
 See [[Operating Rules]] for queues, retries and status.

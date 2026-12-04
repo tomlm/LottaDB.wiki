@@ -90,6 +90,8 @@ Actions define the code you want to execute when the conditions are right.
 
 Normally actions are executed **immediately** in the context of the Save/Change to the database. The **Queued** methods defer the action execution via a durable Queue, ensuring that the action is performed as a background task.
 
+[**.DoQueuedBatch()**](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) and [**.ModifyQueuedBatch()**](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) are queued methods whose handler is given several objects in one call: a batch API, a model given several texts at once.
+
 ### Action Scenarios
 
 | The work                                                    | Action            |
@@ -100,6 +102,8 @@ Normally actions are executed **immediately** in the context of the Save/Change 
 | Use LLM to generate additional properties for an object     | [`.ModifyQueued()`](Rule-Actions#modifyqueued-change-the-object-from-the-queue) |
 | Write a log for an object.                                  | [`.Do()`](Rule-Actions#do-run-a-task-in-the-save)           |
 | Send a notification to user about the object.               | [`.DoQueued()`](Rule-Actions#doqueued-run-a-task-from-the-queue)     |
+| Call a service that takes many objects in one request       | [`.DoQueuedBatch()`](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) |
+| Have a model classify or embed many objects in one call     | [`.ModifyQueuedBatch()`](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) |
 
 
 ## Examples
@@ -176,6 +180,8 @@ Scenarios:
 | [`.DoQueued([name,] handler)`](Rule-Actions#doqueued-run-a-task-from-the-queue) | `.When<T>()`<br />`.WhenDeleted<T>()` | Run a task | From the queue |
 | [`.Modify([name,] handler)`](Rule-Actions#modify-change-the-object-in-the-save) | `.When<T>()`<br />`.After()`<br /> `.At()` | Change the object | Immediately before the write<br />[From the queue, when the time comes](Rule-Actions#after-a-delay-do-and-modify) |
 | [`.ModifyQueued([name,] handler)`](Rule-Actions#modifyqueued-change-the-object-from-the-queue) | `.When<T>()` | Change the object | From the queue |
+| [`.DoQueuedBatch([name,] batchSize, handler)`](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) | `.When<T>()` | Run a task, for several objects in one call | From the queue |
+| [`.ModifyQueuedBatch([name,] batchSize, handler)`](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) | `.When<T>()` | Change several objects in one call | From the queue |
 | [`.Materialize([name,] projection)`](Rule-Actions#materialize-keep-derived-objects) | `.When<T>()` | Keep derived objects | Immediately |
 | [`.MaterializeQueued([name,] projection)`](Rule-Actions#materializequeued-keep-derived-objects-from-the-queue) | `.When<T>()` | Keep derived objects | From the queue |
 

@@ -138,6 +138,22 @@ await db.Rules.RetryAsync("summarize");      // run it again
 await db.Rules.DiscardAsync("summarize");    // or drop it
 ```
 
+## Several objects in one call
+
+When the cost is mostly the call, not the object (a batch API, a model given several texts at once), use [`.DoQueuedBatch()`](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call) or [`.ModifyQueuedBatch()`](Rule-Actions#doqueuedbatch-and-modifyqueuedbatch-several-objects-in-one-call). The handler is given what is ready, up to the batch size, and marks the objects it could not do:
+
+```csharp
+config.Rules.When<Thread>(t => Changed(t.Summary)).ModifyQueuedBatch("classify", 10, async (batch, ct) =>
+{
+    var answers = await model.ClassifyAsync(batch.Select(b => b.Item.Summary), ct);
+    foreach (var (item, answer) in batch.Zip(answers))
+        if (answer is null) item.Fail(new InvalidDataException("no answer"));
+        else item.Item.Topics = answer.Topics;
+});
+```
+
+Each object is still retried and set aside by itself, and work being retried is run alone.
+
 ## Running it again for everything
 
 When a rule is new, or its handler changed:
